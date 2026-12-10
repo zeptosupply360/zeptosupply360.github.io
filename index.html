@@ -50,7 +50,10 @@
   // Notch (top) and home-bar (bottom) sizes, so the app can keep its header and menu clear of them
   var pr = getComputedStyle(document.getElementById('probe'));
   var sat = Math.round(parseFloat(pr.paddingTop) || 0), sab = Math.round(parseFloat(pr.paddingBottom) || 0);
-  var params = [q, extra, 'src=pwa', 'sat=' + sat, 'sab=' + sab].filter(Boolean).join('&');
+  // inst=1: opened from the home-screen icon (installed app); dev = phone type. Used to count installs.
+  var inst = (matchMedia('(display-mode: standalone)').matches || navigator.standalone === true) ? 1 : 0;
+  var ua = navigator.userAgent, dev = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : 'Computer';
+  var params = [q, extra, 'src=pwa', 'sat=' + sat, 'sab=' + sab, 'inst=' + inst, 'dev=' + dev].filter(Boolean).join('&');
   // Exact screen height (iPhone home-screen apps can report 100% short)
   // Fill the whole screen. On iPhone home-screen apps innerHeight can come up short, leaving a strip at the bottom,
   // so there the full screen height is used (the app itself keeps clear of the notch and home bar).
