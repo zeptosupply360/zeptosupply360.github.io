@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Zepto Supply 360</title>
+<meta name="description" content="End-to-end Supply visibility · availability, supply, indent and notices for Zepto Bengaluru sourcing.">
+<meta property="og:title" content="Zepto Supply 360">
+<meta property="og:description" content="End-to-end Supply visibility · availability, supply, indent and notices for Zepto Bengaluru sourcing.">
+<meta property="og:image" content="https://zeptosupply360.github.io/icon-512.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Zepto Supply 360">
+<meta name="theme-color" content="#3B0764">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Supply 360">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+  html, body { margin: 0; height: 100%; background: #3B0764; font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; }
+  /* The app fills the whole screen; it pads itself for the iPhone notch and home bar (sizes passed below) */
+  iframe { border: 0; display: block; background: #F7F4FB; position: fixed; top: 0; left: 0; width: 100%; height: 100vh; }
+  #probe { position: fixed; visibility: hidden; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+  #splash { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: #fff; background: #3B0764; z-index: 2; transition: opacity .3s; }
+  #splash img { width: 84px; height: 84px; border-radius: 20px; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+  #splash small { opacity: .8; }
+  .pill { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 3; display: none; align-items: center; gap: 10px;
+          background: #fff; color: #3D0A73; border-radius: 30px; padding: 10px 12px 10px 16px; box-shadow: 0 8px 24px rgba(40,16,70,.3); font-size: 14px; font-weight: 700; max-width: 92vw; }
+  .pill button { border: 0; border-radius: 20px; padding: 8px 14px; font-weight: 700; font-size: 13px; cursor: pointer; }
+  .pill .go { background: #3D0A73; color: #fff; }
+  .pill .x { background: #F1E8FC; color: #3D0A73; padding: 8px 10px; }
+  #off { display: none; position: fixed; top: 0; left: 0; right: 0; z-index: 4; background: #c4392b; color: #fff; text-align: center; padding: 8px; font-size: 13px; font-weight: 600; }
+</style>
+</head>
+<body>
+<div id="off">You are offline. The app will reload when the internet is back.</div>
+<div id="splash"><img src="icon-192.png" alt=""><b>Zepto Supply 360</b><small>End-to-end Supply visibility · loading…</small></div>
+<div id="probe"></div>
+<iframe id="app" title="Zepto Supply 360" allow="clipboard-write"></iframe>
+<div class="pill" id="inst"><span>📲 Install this app</span><button class="go" id="instGo">Install</button><button class="x" id="instX" aria-label="Close">✕</button></div>
+<div class="pill" id="pushp"><span>🔔 Get alerts on this phone</span><button class="go" id="pushGo">Turn on</button><button class="x" id="pushX" aria-label="Not now">✕</button></div>
+<div class="pill" id="ios"><span>📲 Tap <b>Share</b> then <b>Add to Home Screen</b></span><button class="x" id="iosX" aria-label="Close">✕</button></div>
+<script>
+  // ===== Your Apps Script web app link (the /exec link). Change only this line if it ever changes. =====
+  var APP = 'https://script.google.com/a/macros/zepto.com/s/AKfycbx710wpbRcT3UGp3E52otOpHmo0r3OTbbnFRQ8hGDP_cwdRQ03UoNG5r3CiRcGazbCm/exec';
+
+  var q = location.search.replace(/^\?/, ''), extra = '';
+  // Notch (top) and home-bar (bottom) sizes, so the app can keep its header and menu clear of them
+  var pr = getComputedStyle(document.getElementById('probe'));
+  var sat = Math.round(parseFloat(pr.paddingTop) || 0), sab = Math.round(parseFloat(pr.paddingBottom) || 0);
+  var params = [q, extra, 'src=pwa', 'sat=' + sat, 'sab=' + sab].filter(Boolean).join('&');
+  // Exact screen height (iPhone home-screen apps can report 100% short)
+  // Fill the whole screen. On iPhone home-screen apps innerHeight can come up short, leaving a strip at the bottom,
+  // so there the full screen height is used (the app itself keeps clear of the notch and home bar).
+  function fit() {
+    var h = Math.max(window.innerHeight, document.documentElement.clientHeight);
+    if (standalone && /iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+      var land = Math.abs(window.orientation || 0) === 90 || (screen.orientation && /landscape/.test(screen.orientation.type));
+      h = Math.max(h, land ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height));
+    }
+    document.getElementById('app').style.height = h + 'px';
+  }
+  addEventListener('orientationchange', function () { setTimeout(fit, 300); });
+  addEventListener('resize', fit);
+  var frame = document.getElementById('app'), splash = document.getElementById('splash');
+  frame.src = APP + '?' + params;
+  frame.addEventListener('load', function () { splash.style.opacity = '0'; setTimeout(function () { splash.remove(); }, 350); });
+  setTimeout(function () { if (document.getElementById('splash')) splash.querySelector('small').textContent = 'Still loading… check your internet'; }, 15000);
+
+  // Offline banner; reload when back online
+  function net() { document.getElementById('off').style.display = navigator.onLine ? 'none' : 'block'; }
+  addEventListener('offline', net);
+  addEventListener('online', function () { net(); frame.src = frame.src; });
+  net();
+
+  // Install button (Android / Chrome / Edge) and a hint for iPhone
+  var standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  fit();
+  var hidden = function (k) { try { return localStorage.getItem(k) === '1'; } catch (e) { return false; } };
+  var hide = function (k, el) { try { localStorage.setItem(k, '1'); } catch (e) {} el.style.display = 'none'; };
+  var deferred = null, inst = document.getElementById('inst');
+  addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault(); deferred = e;
+    if (!standalone && !hidden('instX')) inst.style.display = 'flex';
+  });
+  document.getElementById('instGo').onclick = function () {
+    if (!deferred) return; deferred.prompt();
+    deferred.userChoice.finally(function () { deferred = null; inst.style.display = 'none'; });
+  };
+  document.getElementById('instX').onclick = function () { hide('instX', inst); };
+  addEventListener('appinstalled', function () { inst.style.display = 'none'; });
+  var ios = document.getElementById('ios');
+  if (/iPhone|iPad|iPod/i.test(navigator.userAgent) && !standalone && !hidden('iosX')) setTimeout(function () { ios.style.display = 'flex'; }, 2500);
+  document.getElementById('iosX').onclick = function () { hide('iosX', ios); };
+
+  // Keeps the login (vendor code / PIN / admin password) for the app inside, which phones may not let it keep itself.
+  // Only answers the Google Apps Script app page, and only for these few keys.
+  var KEYS = { apin: 1, vpin: 1, vcode: 1, installX: 1 };
+  addEventListener('message', function (e) {
+    var host = ''; try { host = new URL(e.origin).hostname; } catch (x) {}
+    if (!/\.googleusercontent\.com$/.test(host)) return;
+    var d = e.data || {};
+    if (d.blr === 'push') { pushAsk(d, e.source, e.origin); return; }
+    if (d.blr === 'pushbye') { try { localStorage.removeItem('blr:pushWho'); } catch (x) {} return; }
+    if (!d.blr || !KEYS[d.k]) return;
+    var key = 'blr:' + d.k;
+    try {
+      if (d.blr === 'set') localStorage.setItem(key, String(d.v));
+      else if (d.blr === 'del') localStorage.removeItem(key);
+      else if (d.blr === 'get') e.source.postMessage({ blr: 'got', id: d.id, v: localStorage.getItem(key) }, e.origin);
+    } catch (x) {}
+  });
+
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+
+  // ===== Phone notifications (Firebase Cloud Messaging). These keys are public web keys, safe in this page. =====
+  var FB = { apiKey: 'AIzaSyA1WTt2hN0Bi0UtJSK8OmXmzTCtSz9krn8', authDomain: 'blr-supply.firebaseapp.com', projectId: 'blr-supply',
+    storageBucket: 'blr-supply.firebasestorage.app', messagingSenderId: '408408286312', appId: '1:408408286312:web:b124f4ff8244265fd847dd' };
+  var VAPID = 'BApnrkV-WFO3PvxVXYzvsElZbGG4HfounD7zfGzuSsjyXgXuJRNP6oi15FPX8DrvAu8EparyrXNinW-TjPGITRs';
+  var FBV = '13.4.0', pushSrc = null, pushOrigin = '', pushWho = '', pushp = document.getElementById('pushp');
+  function pushReply(m) { try { if (pushSrc) pushSrc.postMessage(m, pushOrigin); } catch (x) {} }
+  function deviceName() { var u = navigator.userAgent; return (/iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) ? 'iPad' : /Android/.test(u) ? 'Android' : 'Computer') + (standalone ? ' app' : ' browser'); }
+  function pushCan() { return 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window; }
+  function pushToken(fresh) {
+    var app, msg;
+    return import('https://www.gstatic.com/firebasejs/' + FBV + '/firebase-app.js').then(function (A) {
+      app = A.getApps().length ? A.getApp() : A.initializeApp(FB);
+      return import('https://www.gstatic.com/firebasejs/' + FBV + '/firebase-messaging.js');
+    }).then(function (M) {
+      msg = M;
+      return M.isSupported().then(function (ok) { if (!ok) throw new Error('unsupported'); return navigator.serviceWorker.register('sw.js'); });
+    }).then(function (reg) {
+      return navigator.serviceWorker.ready.then(function () { return msg.getToken(msg.getMessaging(app), { vapidKey: VAPID, serviceWorkerRegistration: reg }); });
+    }).then(function (tok) {
+      if (!tok) throw new Error('no token');
+      try { localStorage.setItem('blr:pushWho', pushWho); } catch (x) {}
+      pushReply({ blr: 'pushtok', token: tok, device: deviceName(), fresh: !!fresh });
+    }).catch(function (err) {
+      pushReply({ blr: 'pushstate', state: /unsupported/.test(String(err && err.message)) ? 'unsupported' : 'error', msg: String(err && err.message || err).slice(0, 150) });
+    });
+  }
+  function pushAsk(d, src, origin) {
+    pushSrc = src; pushOrigin = origin; pushWho = String(d.who || '');
+    var isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+    if (!pushCan()) { if (d.force) pushReply({ blr: 'pushstate', state: isIOS && !standalone ? 'install' : 'unsupported' }); return; }
+    if (Notification.permission === 'granted') { pushToken(!!d.force); return; }          // already allowed: refresh the token quietly
+    if (Notification.permission === 'denied') { if (d.force) pushReply({ blr: 'pushstate', state: 'denied' }); return; }
+    var later = 0; try { later = Number(localStorage.getItem('blr:pushLater')) || 0; } catch (x) {}
+    if (d.force || Date.now() > later) pushp.style.display = 'flex';
+  }
+  document.getElementById('pushGo').onclick = function () {
+    pushp.style.display = 'none';
+    Notification.requestPermission().then(function (p) {
+      if (p === 'granted') pushToken(true); else pushReply({ blr: 'pushstate', state: 'denied' });
+    });
+  };
+  document.getElementById('pushX').onclick = function () {
+    pushp.style.display = 'none'; try { localStorage.setItem('blr:pushLater', String(Date.now() + 3 * 86400000)); } catch (x) {}
+  };
+</script>
+</body>
+</html>
