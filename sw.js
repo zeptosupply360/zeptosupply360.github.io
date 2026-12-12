@@ -1,6 +1,6 @@
 // Keeps the app shell (this page, icons) on the phone so the app opens even on a weak network.
 // The app's data always comes live from Google; nothing about vendors or supply is stored here.
-const CACHE = 'blr-supply-v10';
+const CACHE = 'blr-supply-v11';
 const SHELL = ['./', 'index.html', 'admin.html', 'manifest.webmanifest', 'manifest-admin.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'favicon-32.png', 'admin-icon-192.png', 'admin-icon-512.png', 'admin-apple-touch-icon.png', 'admin-favicon-32.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
@@ -21,7 +21,7 @@ self.addEventListener('push', e => {
   e.waitUntil(self.registration.showNotification(d.title || 'Zepto Supply 360', {
     body: d.body || '', icon: admin ? 'admin-icon-192.png' : 'icon-192.png', badge: 'favicon-32.png',
     tag: d.tag || undefined, renotify: !!d.tag, requireInteraction: d.urgent === '1' || d.call === '1', data: { url: d.url || './' },
-    vibrate: d.call === '1' ? [600, 300, 600, 300, 600, 300, 600] : [200, 100, 200]
+    silent: false, vibrate: d.call === '1' ? [600, 300, 600, 300, 600, 300, 600] : [200, 100, 200]
   }));
 });
 // Tap on a notification: bring the app to the front (or open it)
