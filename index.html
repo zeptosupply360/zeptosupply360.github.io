@@ -108,7 +108,14 @@
     if (d.blr === 'push') { pushAsk(d, e.source, e.origin); return; }
     if (d.blr === 'pushbye') { try { localStorage.removeItem('blr:pushWho'); } catch (x) {} return; }
     if (d.blr === 'vcap' || d.blr === 'say' || d.blr === 'hear' || d.blr === 'hush') { voice(d, e.source, e.origin); return; }
-    if (d.blr === 'ring') { if (d.on) ringStart(); else ringStop(); return; }
+    if (d.blr === 'ring') {
+      if (!d.on) return ringStop();
+      if (RC && RT) { try { RC.resume(); } catch (x) {} return; }   // already ringing: a tap lets the browser play it
+      ringStart();
+      var src = e.source, org = e.origin;
+      setTimeout(function () { if (RC && RC.state !== 'running') try { src.postMessage({ blr: 'ringmuted' }, org); } catch (x) {} }, 400);
+      return;
+    }
     if (!d.blr || !KEYS[d.k]) return;
     var key = 'blr:' + d.k;
     try {
