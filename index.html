@@ -108,10 +108,11 @@
     if (d.blr === 'push') { pushAsk(d, e.source, e.origin); return; }
     if (d.blr === 'pushbye') { try { localStorage.removeItem('blr:pushWho'); } catch (x) {} return; }
     if (d.blr === 'vcap' || d.blr === 'say' || d.blr === 'hear' || d.blr === 'hush') { voice(d, e.source, e.origin); return; }
+    if (d.blr === 'unlock') { audioUnlock(); return; }
     if (d.blr === 'ring') {
       if (!d.on) return ringStop();
-      if (RC && RT) { try { RC.resume(); } catch (x) {} return; }   // already ringing: a tap lets the browser play it
-      ringStart();
+      if (RT) { audioUnlock(); ringStart(d.text, d.lang); return; }   // tapped while ringing: start again with sound
+      ringStart(d.text, d.lang);
       var src = e.source, org = e.origin;
       setTimeout(function () { if (RC && RC.state !== 'running') try { src.postMessage({ blr: 'ringmuted' }, org); } catch (x) {} }, 400);
       return;
@@ -166,24 +167,48 @@
   }
 
   // ===== Ringtone for the AI call (made with Web Audio, no sound file). The installed app is allowed to play sound. =====
+  // One sound engine kept for the whole visit. Browsers only allow sound after a tap, so every tap in the app
+  // "unlocks" it; a call that comes later can then ring by itself.
   var RC = null, RT = null, RS = null;
-  function ringBurst() {
-    if (!RC) return;
-    var t = RC.currentTime + 0.05, g = RC.createGain(), am = RC.createGain(), lfo = RC.createOscillator(), o1 = RC.createOscillator(), o2 = RC.createOscillator();
-    o1.frequency.value = 440; o2.frequency.value = 480; lfo.frequency.value = 22; lfo.type = 'square';
-    var lg = RC.createGain(); lg.gain.value = 0.5; lfo.connect(lg); lg.connect(am.gain); am.gain.value = 0.5;
-    o1.connect(am); o2.connect(am); am.connect(g); g.connect(RC.destination);
-    g.gain.setValueAtTime(0, t);
-    [[0, 0.45], [0.65, 1.1]].forEach(function (p) { g.gain.linearRampToValueAtTime(0.35, t + p[0] + 0.02); g.gain.setValueAtTime(0.35, t + p[1] - 0.03); g.gain.linearRampToValueAtTime(0, t + p[1]); });
-    [o1, o2, lfo].forEach(function (o) { o.start(t); o.stop(t + 1.2); });
+  function audioCtx() { if (!RC) { try { RC = new (window.AudioContext || window.webkitAudioContext)(); } catch (x) { RC = null; } } return RC; }
+  function audioUnlock() {
+    var c = audioCtx(); if (!c) return;
+    try { if (c.state !== 'running') c.resume(); var b = c.createBuffer(1, 1, 22050), s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.start(0); } catch (x) {}
   }
-  function ringStart() {
+  document.addEventListener('pointerdown', audioUnlock, true); document.addEventListener('keydown', audioUnlock, true);
+  // Zepto ringtone: a bright 5-note chime, then the phone's voice says the greeting, repeated every 7 seconds
+  var RING_TXT = "Dear partner, I'm calling from Zepto", RING_LANG = 'en-IN', RN = 0;
+  function chime() {
+    if (!RC || RC.state !== 'running') return false;
+    var t0 = RC.currentTime + 0.05, master = RC.createGain(); master.gain.value = 0.5; master.connect(RC.destination);
+    [[784, 0], [988, 0.14], [1175, 0.28], [1568, 0.42], [1175, 0.62], [1568, 0.76]].forEach(function (n) {
+      var o = RC.createOscillator(), o2 = RC.createOscillator(), g = RC.createGain(), t = t0 + n[1];
+      o.type = 'sine'; o.frequency.value = n[0]; o2.type = 'triangle'; o2.frequency.value = n[0] * 2;
+      var g2 = RC.createGain(); g2.gain.value = 0.25; o2.connect(g2); g2.connect(g); o.connect(g); g.connect(master);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.6, t + 0.015); g.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
+      o.start(t); o2.start(t); o.stop(t + 0.6); o2.stop(t + 0.6);
+    });
+    return true;
+  }
+  function ringSay() {
+    try {
+      var u = new SpeechSynthesisUtterance(RING_TXT), v = voicePick(RING_LANG);
+      u.lang = RING_LANG; if (v) u.voice = v; u.rate = 0.95; u.pitch = 1.05; u.volume = 1;
+      speechSynthesis.cancel(); speechSynthesis.speak(u);
+    } catch (x) {}
+  }
+  function ringBurst() {
+    if (!chime()) return;
+    RN++; setTimeout(function () { if (RT) ringSay(); }, 1400);
+  }
+  function ringStart(txt, lang) {
     ringStop();
-    try { RC = new (window.AudioContext || window.webkitAudioContext)(); if (RC.state === 'suspended') RC.resume(); } catch (x) { RC = null; return; }
-    ringBurst(); RT = setInterval(ringBurst, 2600);
+    if (txt) RING_TXT = String(txt).slice(0, 200); if (lang) RING_LANG = lang;
+    if (!audioCtx()) return; try { if (RC.state !== 'running') RC.resume(); } catch (x) {}
+    RT = setInterval(ringBurst, 7000); setTimeout(ringBurst, 100);
     RS = setTimeout(ringStop, 60000);
   }
-  function ringStop() { clearInterval(RT); clearTimeout(RS); RT = RS = null; if (RC) { try { RC.close(); } catch (x) {} RC = null; } }
+  function ringStop() { clearInterval(RT); clearTimeout(RS); RT = RS = null; try { speechSynthesis.cancel(); } catch (x) {} }
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 
