@@ -108,6 +108,7 @@
     if (d.blr === 'push') { pushAsk(d, e.source, e.origin); return; }
     if (d.blr === 'pushbye') { try { localStorage.removeItem('blr:pushWho'); } catch (x) {} return; }
     if (d.blr === 'vcap' || d.blr === 'say' || d.blr === 'hear' || d.blr === 'hush') { voice(d, e.source, e.origin); return; }
+    if (d.blr === 'ring') { if (d.on) ringStart(); else ringStop(); return; }
     if (!d.blr || !KEYS[d.k]) return;
     var key = 'blr:' + d.k;
     try {
@@ -156,6 +157,26 @@
       } catch (x) { reply({ blr: 'heard', err: 'stt' }); }
     }
   }
+
+  // ===== Ringtone for the AI call (made with Web Audio, no sound file). The installed app is allowed to play sound. =====
+  var RC = null, RT = null, RS = null;
+  function ringBurst() {
+    if (!RC) return;
+    var t = RC.currentTime + 0.05, g = RC.createGain(), am = RC.createGain(), lfo = RC.createOscillator(), o1 = RC.createOscillator(), o2 = RC.createOscillator();
+    o1.frequency.value = 440; o2.frequency.value = 480; lfo.frequency.value = 22; lfo.type = 'square';
+    var lg = RC.createGain(); lg.gain.value = 0.5; lfo.connect(lg); lg.connect(am.gain); am.gain.value = 0.5;
+    o1.connect(am); o2.connect(am); am.connect(g); g.connect(RC.destination);
+    g.gain.setValueAtTime(0, t);
+    [[0, 0.45], [0.65, 1.1]].forEach(function (p) { g.gain.linearRampToValueAtTime(0.35, t + p[0] + 0.02); g.gain.setValueAtTime(0.35, t + p[1] - 0.03); g.gain.linearRampToValueAtTime(0, t + p[1]); });
+    [o1, o2, lfo].forEach(function (o) { o.start(t); o.stop(t + 1.2); });
+  }
+  function ringStart() {
+    ringStop();
+    try { RC = new (window.AudioContext || window.webkitAudioContext)(); if (RC.state === 'suspended') RC.resume(); } catch (x) { RC = null; return; }
+    ringBurst(); RT = setInterval(ringBurst, 2600);
+    RS = setTimeout(ringStop, 60000);
+  }
+  function ringStop() { clearInterval(RT); clearTimeout(RS); RT = RS = null; if (RC) { try { RC.close(); } catch (x) {} RC = null; } }
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 
