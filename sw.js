@@ -1,6 +1,6 @@
 // Keeps the app shell (this page, icons) on the phone so the app opens even on a weak network.
 // The app's data always comes live from Google; nothing about vendors or supply is stored here.
-const CACHE = 'blr-supply-v11';
+const CACHE = 'blr-supply-v13';
 const SHELL = ['./', 'index.html', 'admin.html', 'manifest.webmanifest', 'manifest-admin.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'favicon-32.png', 'admin-icon-192.png', 'admin-icon-512.png', 'admin-apple-touch-icon.png', 'admin-favicon-32.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
