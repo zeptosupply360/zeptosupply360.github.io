@@ -38,7 +38,7 @@
 <div id="off">You are offline. The app will reload when the internet is back.</div>
 <div id="splash"><img src="icon-192.png" alt=""><b>Zepto Supply 360</b><small>End-to-end Supply visibility · loading…</small></div>
 <div id="probe"></div>
-<iframe id="app" title="Zepto Supply 360" allow="clipboard-write"></iframe>
+<iframe id="app" title="Zepto Supply 360" allow="clipboard-write; microphone; autoplay"></iframe>
 <div class="pill" id="inst"><span>📲 Install this app</span><button class="go" id="instGo">Install</button><button class="x" id="instX" aria-label="Close">✕</button></div>
 <div class="pill" id="pushp"><span>🔔 Get alerts on this phone</span><button class="go" id="pushGo">Turn on</button><button class="x" id="pushX" aria-label="Not now">✕</button></div>
 <div class="pill" id="ios"><span>📲 Tap <b>Share</b> then <b>Add to Home Screen</b></span><button class="x" id="iosX" aria-label="Close">✕</button></div>
@@ -107,6 +107,7 @@
     var d = e.data || {};
     if (d.blr === 'push') { pushAsk(d, e.source, e.origin); return; }
     if (d.blr === 'pushbye') { try { localStorage.removeItem('blr:pushWho'); } catch (x) {} return; }
+    if (d.blr === 'vcap' || d.blr === 'say' || d.blr === 'hear' || d.blr === 'hush') { voice(d, e.source, e.origin); return; }
     if (!d.blr || !KEYS[d.k]) return;
     var key = 'blr:' + d.k;
     try {
@@ -115,6 +116,46 @@
       else if (d.blr === 'get') e.source.postMessage({ blr: 'got', id: d.id, v: localStorage.getItem(key) }, e.origin);
     } catch (x) {}
   });
+
+  // ===== AI voice call: this page speaks and listens for the app inside (free phone voice engine, needs the microphone) =====
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition, rec = null;
+  function voicePick(lang) {
+    var vs = []; try { vs = speechSynthesis.getVoices(); } catch (x) {}
+    var l = String(lang || '').toLowerCase().replace('_', '-');
+    return vs.filter(function (v) { return String(v.lang).toLowerCase().replace('_', '-') === l; })[0] ||
+           vs.filter(function (v) { return String(v.lang).toLowerCase().indexOf(l.slice(0, 2)) === 0; })[0] || null;
+  }
+  try { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = function () {}; } catch (x) {}
+  function voice(d, src, origin) {
+    var reply = function (m) { m.id = d.id; try { src.postMessage(m, origin); } catch (x) {} };
+    if (d.blr === 'hush') { try { speechSynthesis.cancel(); } catch (x) {} try { rec && rec.abort(); } catch (x) {} return; }
+    if (d.blr === 'vcap') {
+      var langs = []; try { langs = speechSynthesis.getVoices().map(function (v) { return v.lang; }); } catch (x) {}
+      return reply({ blr: 'vcap', tts: 'speechSynthesis' in window, stt: !!SR, voices: langs });
+    }
+    if (d.blr === 'say') {
+      try {
+        var u = new SpeechSynthesisUtterance(String(d.text || '')), v = voicePick(d.lang), done = false;
+        u.lang = d.lang || 'en-IN'; if (v) u.voice = v; u.rate = 0.95;
+        var fin = function () { if (!done) { done = true; reply({ blr: 'said' }); } };
+        u.onend = fin; u.onerror = fin; speechSynthesis.cancel(); speechSynthesis.speak(u);
+        setTimeout(fin, Math.min(25000, 2500 + String(d.text || '').length * 110));
+      } catch (x) { reply({ blr: 'said', err: 'tts' }); }
+      return;
+    }
+    if (d.blr === 'hear') {
+      if (!SR) return reply({ blr: 'heard', err: 'nostt' });
+      try {
+        try { rec && rec.abort(); } catch (x) {}
+        rec = new SR(); rec.lang = d.lang || 'en-IN'; rec.maxAlternatives = 3; rec.interimResults = false;
+        var got = false, r = rec;
+        r.onresult = function (ev) { got = true; var a = [], res = ev.results[0]; for (var i = 0; i < res.length; i++) a.push(res[i].transcript); reply({ blr: 'heard', text: a[0], alts: a }); };
+        r.onerror = function (ev) { if (!got) { got = true; reply({ blr: 'heard', err: ev.error || 'stt' }); } };
+        r.onend = function () { if (!got) { got = true; reply({ blr: 'heard', err: 'nospeech' }); } };
+        r.start(); setTimeout(function () { try { r.stop(); } catch (x) {} }, 9000);
+      } catch (x) { reply({ blr: 'heard', err: 'stt' }); }
+    }
+  }
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 
