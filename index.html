@@ -109,6 +109,7 @@
     if (d.blr === 'pushbye') { try { localStorage.removeItem('blr:pushWho'); } catch (x) {} return; }
     if (d.blr === 'vcap' || d.blr === 'say' || d.blr === 'hear' || d.blr === 'hush') { voice(d, e.source, e.origin); return; }
     if (d.blr === 'unlock') { audioUnlock(); return; }
+    if (d.blr === 'install') { if (deferred) { deferred.prompt(); deferred.userChoice.finally(function () { deferred = null; }); } else if (inst) inst.style.display = 'flex'; return; }
     if (d.blr === 'ring') {
       if (!d.on) return ringStop();
       if (RT) { audioUnlock(); ringStart(d.text, d.lang); return; }   // tapped while ringing: start again with sound
