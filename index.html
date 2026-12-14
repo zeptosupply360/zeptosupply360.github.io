@@ -131,8 +131,11 @@
   function voicePick(lang) {
     var vs = []; try { vs = speechSynthesis.getVoices(); } catch (x) {}
     var l = String(lang || '').toLowerCase().replace('_', '-');
-    return vs.filter(function (v) { return String(v.lang).toLowerCase().replace('_', '-') === l; })[0] ||
-           vs.filter(function (v) { return String(v.lang).toLowerCase().indexOf(l.slice(0, 2)) === 0; })[0] || null;
+    var m = vs.filter(function (v) { return String(v.lang).toLowerCase().replace('_', '-') === l; });
+    if (!m.length) m = vs.filter(function (v) { return String(v.lang).toLowerCase().indexOf(l.slice(0, 2)) === 0; });
+    // best sounding first: Enhanced / Premium / Natural / Neural / Google online voices
+    m.sort(function (a, b) { var s = function (v) { var n = v.name || ''; return (/premium|enhanced|natural|neural/i.test(n) ? 4 : 0) + (/google/i.test(n) ? 2 : 0) + (v.localService === false ? 1 : 0); }; return s(b) - s(a); });
+    return m[0] || null;
   }
   try { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = function () {}; } catch (x) {}
   function voice(d, src, origin) {
@@ -145,10 +148,10 @@
     if (d.blr === 'say') {
       try {
         var u = new SpeechSynthesisUtterance(String(d.text || '')), v = voicePick(d.lang), done = false;
-        u.lang = d.lang || 'en-IN'; if (v) u.voice = v; u.rate = 0.95;
+        u.lang = d.lang || 'en-IN'; if (v) u.voice = v; u.rate = Number(d.rate) || 0.9;
         var fin = function () { if (!done) { done = true; reply({ blr: 'said' }); } };
         u.onend = fin; u.onerror = fin; speechSynthesis.cancel(); speechSynthesis.speak(u);
-        setTimeout(fin, Math.min(25000, 2500 + String(d.text || '').length * 110));
+        setTimeout(fin, Math.min(30000, 2500 + String(d.text || '').length * 110 / (Number(d.rate) || 0.9)));
       } catch (x) { reply({ blr: 'said', err: 'tts' }); }
       return;
     }
