@@ -100,10 +100,11 @@
 
   // Keeps the login (vendor code / PIN / admin password) for the app inside, which phones may not let it keep itself.
   // Only answers the Google Apps Script app page, and only for these few keys.
-  var KEYS = { apin: 1, vpin: 1, vcode: 1, installX: 1 };
+  var KEYS = { apin: 1, vpin: 1, vcode: 1, installX: 1 }, APP_ORG = '';
   addEventListener('message', function (e) {
     var host = ''; try { host = new URL(e.origin).hostname; } catch (x) {}
     if (!/\.googleusercontent\.com$/.test(host)) return;
+    APP_ORG = e.origin;
     var d = e.data || {};
     if (d.blr === 'push') { pushAsk(d, e.source, e.origin); return; }
     if (d.blr === 'pushbye') { try { localStorage.removeItem('blr:pushWho'); } catch (x) {} return; }
@@ -215,6 +216,10 @@
   function ringStop() { clearInterval(RT); clearTimeout(RS); RT = RS = null; try { speechSynthesis.cancel(); } catch (x) {} }
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+  // Zepto AI call answered from the lock screen while the app was already open: tell the app to show the call
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', function (e) {
+    if ((e.data || {}).blr === 'callopen' && APP_ORG) { ringStop(); try { frame.contentWindow.postMessage({ blr: 'callopen' }, APP_ORG); } catch (x) {} }
+  });
 
   // ===== Phone notifications (Firebase Cloud Messaging). These keys are public web keys, safe in this page. =====
   var FB = { apiKey: 'AIzaSyA1WTt2hN0Bi0UtJSK8OmXmzTCtSz9krn8', authDomain: 'blr-supply.firebaseapp.com', projectId: 'blr-supply',
