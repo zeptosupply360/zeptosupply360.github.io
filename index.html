@@ -160,8 +160,11 @@
   async function scanDetector() {
     if ('BarcodeDetector' in window) { try { var f = await BarcodeDetector.getSupportedFormats(); var use = SC_FMT_BD.filter(function (x) { return f.indexOf(x) > -1; });
       if (MODE_BD) use = use.filter(function (x) { return MODE_BD.indexOf(x) > -1; });
-      if (use.length && (MODE_BD ? true : use.indexOf('qr_code') > -1)) { var bd = new BarcodeDetector({ formats: use }); return function (src) { return bd.detect(src).then(function (r) { return r.map(function (x) { return { text: x.rawValue, format: x.format }; }); }); }; } } catch (x) {} }
-    var Z = await zxLoad(), cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
+      if (use.length && (MODE_BD ? true : use.indexOf('qr_code') > -1)) { var bd = new BarcodeDetector({ formats: use }); var fn = function (src) { return bd.detect(src).then(function (r) { return r.map(function (x) { return { text: x.rawValue, format: x.format }; }); }); }; fn.bd = true; return fn; } } catch (x) {} }
+    return scanDetectorZx(await zxLoad());
+  }
+  function scanDetectorZx(Z) {
+    var cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
     return function (v) { var w = v.videoWidth, h = v.videoHeight; if (!w) return Promise.resolve([]); var k = Math.min(1, 1280 / Math.max(w, h)); cv.width = Math.round(w * k); cv.height = Math.round(h * k);
       cx.drawImage(v, 0, 0, cv.width, cv.height);
       return Z.readBarcodes(cx.getImageData(0, 0, cv.width, cv.height), { formats: MODE_ZX || SC_FMT_ZX, tryHarder: true, maxNumberOfSymbols: 1 }).then(function (r) { return r.filter(function (x) { return x.isValid; }).map(function (x) { return { text: x.text, format: x.format }; }); }); };
@@ -180,8 +183,8 @@
     if (SC) scanClose({ err: 'cancel' });
     var me = SC = { reply: function (m) { m.blr = 'scanned'; reply(m); } };
     var el = document.getElementById('scan'), v = document.getElementById('scanV'), tb = document.getElementById('scanT');
-    MODE_BD = d.mode === 'qr' ? ['qr_code', 'data_matrix'] : d.mode === 'bar' ? ['ean_13', 'ean_8', 'code_128', 'upc_a', 'upc_e', 'code_39'] : null;
-    MODE_ZX = d.mode === 'qr' ? ['QRCode', 'DataMatrix'] : d.mode === 'bar' ? ['EAN-13', 'EAN-8', 'Code128', 'UPC-A', 'UPC-E', 'Code39'] : null;
+    MODE_BD = d.mode === 'bar' ? ['ean_13', 'ean_8', 'code_128', 'upc_a', 'upc_e', 'code_39'] : null;
+    MODE_ZX = d.mode === 'bar' ? ['EAN-13', 'EAN-8', 'Code128', 'UPC-A', 'UPC-E', 'Code39'] : null;
     el.classList.toggle('bar', d.mode === 'bar');
     document.getElementById('scanTip').firstChild.nodeValue = d.tip || (d.mode === 'qr' ? 'Point at the QR code on the pack' : d.mode === 'bar' ? 'Point at the barcode (lines) on the pack' : 'Point at the QR code or barcode on the pack');
     el.style.display = 'block'; tb.style.display = 'none';
@@ -192,10 +195,15 @@
       v.srcObject = me.stream; await v.play();
       var tr = me.stream.getVideoTracks()[0], caps = {}; try { caps = tr.getCapabilities ? tr.getCapabilities() : {}; } catch (x) {}
       if (caps.torch) { var on = false; tb.style.display = ''; tb.onclick = function () { on = !on; tr.applyConstraints({ advanced: [{ torch: on }] }).catch(function () {}); }; }
-      var det = await scanDetector(), last = '', same = 0;
+      var det = await scanDetector(), last = '', same = 0, fails = 0, t0 = Date.now(), tipEl = document.querySelector('#scanTip small'), swapped = !det.bd;
+      if (det.bd) zxLoad().catch(function () {});   // have ZXing ready in case the phone's reader can't read this code
+      tipEl.textContent = 'Hold steady, about a hand away';
       var tick = async function () {
         if (SC !== me) return;
-        var r = []; try { r = await det(v); } catch (x) {}
+        var r = []; try { r = await det(v); fails = 0; } catch (x) { if (++fails === 5 && !swapped) { swapped = true; try { det = scanDetectorZx(await zxLoad()); } catch (y) {} } }
+        // phone's own reader sees nothing for 5 s → try ZXing instead (it reads dense QR codes well)
+        if (!swapped && Date.now() - t0 > 5000) { swapped = true; try { det = scanDetectorZx(await zxLoad()); } catch (y) {} }
+        if (Date.now() - t0 > 12000) tipEl.textContent = 'Not reading? Move closer, add light (🔦), keep the code inside the box';
         if (SC !== me) return;
         if (r.length && r[0].text) {
           // QR: take it at once; 1-D barcodes: need the same number twice (avoids misreads)
