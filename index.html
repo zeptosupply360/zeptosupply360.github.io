@@ -45,6 +45,7 @@
   #scan .bt button { border: 0; border-radius: 30px; padding: 13px 22px; font-size: 15px; font-weight: 700; background: #fff; color: #3D0A73; }
   #scan .bt .t { background: rgba(255,255,255,.18); color: #fff; }
   #scan.hit .box { border-color: #7CFC9A; }
+  #scan.bar .box { width: 88vw; height: 34vmin; }
 </style>
 </head>
 <body>
@@ -150,6 +151,7 @@
   var SC = null, ZX = null, ZX_URL = 'https://fastly.jsdelivr.net/npm/zxing-wasm@3.1.9/dist/iife/reader/index.js';
   var SC_FMT_BD = ['qr_code', 'ean_13', 'ean_8', 'code_128', 'upc_a', 'upc_e', 'data_matrix', 'code_39'];
   var SC_FMT_ZX = ['QRCode', 'EAN-13', 'EAN-8', 'Code128', 'UPC-A', 'UPC-E', 'DataMatrix', 'Code39'];
+  var MODE_BD = null, MODE_ZX = null;   // mode 'qr' = QR / DataMatrix only, 'bar' = 1-D barcodes only, else all
   function zxLoad() {
     if (ZX) return ZX;
     ZX = new Promise(function (ok, bad) { var s = document.createElement('script'); s.src = ZX_URL; s.onload = function () { window.ZXingWASM ? ok(window.ZXingWASM) : bad(new Error('zxing')); }; s.onerror = function () { ZX = null; bad(new Error('zxing')); }; document.head.appendChild(s); });
@@ -157,11 +159,12 @@
   }
   async function scanDetector() {
     if ('BarcodeDetector' in window) { try { var f = await BarcodeDetector.getSupportedFormats(); var use = SC_FMT_BD.filter(function (x) { return f.indexOf(x) > -1; });
-      if (use.indexOf('qr_code') > -1) { var bd = new BarcodeDetector({ formats: use }); return function (src) { return bd.detect(src).then(function (r) { return r.map(function (x) { return { text: x.rawValue, format: x.format }; }); }); }; } } catch (x) {} }
+      if (MODE_BD) use = use.filter(function (x) { return MODE_BD.indexOf(x) > -1; });
+      if (use.length && (MODE_BD ? true : use.indexOf('qr_code') > -1)) { var bd = new BarcodeDetector({ formats: use }); return function (src) { return bd.detect(src).then(function (r) { return r.map(function (x) { return { text: x.rawValue, format: x.format }; }); }); }; } } catch (x) {} }
     var Z = await zxLoad(), cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
     return function (v) { var w = v.videoWidth, h = v.videoHeight; if (!w) return Promise.resolve([]); var k = Math.min(1, 1280 / Math.max(w, h)); cv.width = Math.round(w * k); cv.height = Math.round(h * k);
       cx.drawImage(v, 0, 0, cv.width, cv.height);
-      return Z.readBarcodes(cx.getImageData(0, 0, cv.width, cv.height), { formats: SC_FMT_ZX, tryHarder: true, maxNumberOfSymbols: 1 }).then(function (r) { return r.filter(function (x) { return x.isValid; }).map(function (x) { return { text: x.text, format: x.format }; }); }); };
+      return Z.readBarcodes(cx.getImageData(0, 0, cv.width, cv.height), { formats: MODE_ZX || SC_FMT_ZX, tryHarder: true, maxNumberOfSymbols: 1 }).then(function (r) { return r.filter(function (x) { return x.isValid; }).map(function (x) { return { text: x.text, format: x.format }; }); }); };
   }
   function scanClose(res) {
     var el = document.getElementById('scan'); el.style.display = 'none'; el.classList.remove('hit');
@@ -177,7 +180,10 @@
     if (SC) scanClose({ err: 'cancel' });
     var me = SC = { reply: function (m) { m.blr = 'scanned'; reply(m); } };
     var el = document.getElementById('scan'), v = document.getElementById('scanV'), tb = document.getElementById('scanT');
-    document.getElementById('scanTip').firstChild.nodeValue = d.tip || 'Point at the QR code or barcode on the pack';
+    MODE_BD = d.mode === 'qr' ? ['qr_code', 'data_matrix'] : d.mode === 'bar' ? ['ean_13', 'ean_8', 'code_128', 'upc_a', 'upc_e', 'code_39'] : null;
+    MODE_ZX = d.mode === 'qr' ? ['QRCode', 'DataMatrix'] : d.mode === 'bar' ? ['EAN-13', 'EAN-8', 'Code128', 'UPC-A', 'UPC-E', 'Code39'] : null;
+    el.classList.toggle('bar', d.mode === 'bar');
+    document.getElementById('scanTip').firstChild.nodeValue = d.tip || (d.mode === 'qr' ? 'Point at the QR code on the pack' : d.mode === 'bar' ? 'Point at the barcode (lines) on the pack' : 'Point at the QR code or barcode on the pack');
     el.style.display = 'block'; tb.style.display = 'none';
     document.getElementById('scanX').onclick = function () { scanClose({ err: 'cancel' }); };
     try {
